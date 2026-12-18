@@ -4,7 +4,7 @@ local RunService = game:GetService("RunService")
 local ContextActionService = game:GetService("ContextActionService")
 local TweenService = game:GetService("TweenService")
 
-local SCRIPT_VERSION = 5.1
+local SCRIPT_VERSION = 5.2
 local SCRIPT_TITLE = "Cute Demon"
 local LOGO_ASSET_ID = "rbxassetid://100154486958511"
 local GLOBAL_KEY = "NeonBlockControllerState_v1"
@@ -60,9 +60,14 @@ local config = {
 
 local LOCALE = {
 	AR = {
-		Title = "Cute Demon v5.1  |  X ترسيب • E/Q أو ↑/↓ طلوع وهبوط • Y واجهة",
-		TabControls = "الأبعاد والألوان",
-		TabFeatures = "الميزات والإجراءات",
+		Title = "Cute Demon v5.2  |  X ترسيب • E/Q أو ↑/↓ طلوع وهبوط • Y واجهة",
+		NavHome = "القائمة الرئيسية",
+		NavColors = "الألوان",
+		NavDimensions = "الأبعاد",
+		NavFeatures = "الميزات والإجراءات",
+		NavExit = "الخروج",
+		HomeWelcome = "مرحباً بك في واجهة Cute Demon الأسطورية",
+		HomeDesc = "اختر قسماً من القائمة على أقصى اليسار للتحكم بالأبعاد، الألوان، أو الميزات، أو اضغط الخروج لإزالة كل شيء.",
 		MaxLock = "أولوية قصوى للمربع (قفل E / Q)",
 		VisualHide = "إخفاء الشكل فقط (البلوكة تبقى شغالة)",
 		EditMobile = "تحريك أزرار الهاتف (15 ثانية)",
@@ -96,9 +101,14 @@ local LOCALE = {
 		Extras = "الميزات والتحكم"
 	},
 	EN = {
-		Title = "Cute Demon v5.1  |  X Spawn • E/Q or ↑/↓ Lift • Y GUI",
-		TabControls = "Sliders & Color",
-		TabFeatures = "Features & Actions",
+		Title = "Cute Demon v5.2  |  X Spawn • E/Q or ↑/↓ Lift • Y GUI",
+		NavHome = "Main Menu",
+		NavColors = "Colors",
+		NavDimensions = "Dimensions",
+		NavFeatures = "Features & Actions",
+		NavExit = "Exit",
+		HomeWelcome = "Welcome to Cute Demon Legendary Menu",
+		HomeDesc = "Pick a section from the far-left sidebar to control dimensions, colors, or features, or press Exit to remove everything.",
 		MaxLock = "Max Priority Lock (E / Q)",
 		VisualHide = "Visual Hide Only (Keep Active)",
 		EditMobile = "Move Mobile Buttons (15s)",
@@ -146,6 +156,7 @@ local val = 1
 local rainbowHue = 0
 local mobileEditDeadline = 0
 local isMaximized = true
+local isCleanedUp = false
 local connections: {RBXScriptConnection} = {}
 
 local function trackConn(conn: RBXScriptConnection)
@@ -327,7 +338,7 @@ local function syncKeyboardPriorityBinding()
 end
 
 -- ==========================================
--- واجهة جديدة بالكامل (180°) + دوائر مؤشر + لوجو Cute Demon
+-- واجهة رئيسية أسطورية + قائمة أقصى اليسار + أشكال هندسية (بيت / فرشاة / مربع)
 -- ==========================================
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "CuteDemonControllerGui"
@@ -335,6 +346,32 @@ screenGui.ResetOnSpawn = false
 screenGui.IgnoreGuiInset = true
 screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 screenGui.Parent = playerGui
+
+local function cleanupEverything()
+	if isCleanedUp then return end
+	isCleanedUp = true
+
+	ContextActionService:UnbindAction(ACTION_LIFT_UP)
+	ContextActionService:UnbindAction(ACTION_LIFT_DOWN)
+
+	for _, c in ipairs(connections) do
+		c:Disconnect()
+	end
+	table.clear(connections)
+
+	if activeBlock and activeBlock.Parent then
+		activeBlock:Destroy()
+		activeBlock = nil
+	end
+
+	if screenGui and screenGui.Parent then
+		screenGui:Destroy()
+	end
+
+	if _G[GLOBAL_KEY] then
+		_G[GLOBAL_KEY] = nil
+	end
+end
 
 local logoButton = Instance.new("ImageButton")
 logoButton.Name = "CuteDemonLogoButton"
@@ -363,14 +400,14 @@ logoGradient.Color = ColorSequence.new({
 })
 logoGradient.Parent = logoStroke
 
-local FULL_W, FULL_H = 740, 540
-local MINI_W, MINI_H = 480, 240
+local FULL_W, FULL_H = 770, 540
+local MINI_W, MINI_H = 520, 260
 
 local mainFrame = Instance.new("Frame")
-mainFrame.Name = "CuteDemonModernWindow"
+mainFrame.Name = "CuteDemonLegendaryWindow"
 mainFrame.Size = UDim2.new(0, FULL_W, 0, FULL_H)
 mainFrame.Position = UDim2.new(0.5, -FULL_W * 0.5, 0.5, -FULL_H * 0.5)
-mainFrame.BackgroundColor3 = Color3.fromRGB(12, 13, 20)
+mainFrame.BackgroundColor3 = Color3.fromRGB(11, 12, 20)
 mainFrame.BorderSizePixel = 0
 mainFrame.Visible = false
 mainFrame.ZIndex = 5
@@ -380,9 +417,9 @@ Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 18)
 local mainGradient = Instance.new("UIGradient")
 mainGradient.Rotation = 35
 mainGradient.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0.0, Color3.fromRGB(14, 15, 24)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(20, 15, 34)),
-	ColorSequenceKeypoint.new(1.0, Color3.fromRGB(12, 13, 20))
+	ColorSequenceKeypoint.new(0.0, Color3.fromRGB(14, 15, 26)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(24, 15, 38)),
+	ColorSequenceKeypoint.new(1.0, Color3.fromRGB(11, 12, 20))
 })
 mainGradient.Parent = mainFrame
 
@@ -395,12 +432,11 @@ mainStroke.Color = config.Color
 mainStroke.Thickness = 2
 mainStroke.Parent = mainFrame
 
--- شريط علوي عصري (أزرار ويندوز يسار + عنوان وتبديل لغة)
 local topBar = Instance.new("Frame")
 topBar.Name = "WindowTitleBar"
-topBar.Size = UDim2.new(1, -24, 0, 44)
-topBar.Position = UDim2.new(0, 12, 0, 12)
-topBar.BackgroundColor3 = Color3.fromRGB(22, 24, 38)
+topBar.Size = UDim2.new(1, -20, 0, 44)
+topBar.Position = UDim2.new(0, 10, 0, 10)
+topBar.BackgroundColor3 = Color3.fromRGB(20, 22, 36)
 topBar.BorderSizePixel = 0
 topBar.ZIndex = 6
 topBar.Parent = mainFrame
@@ -411,44 +447,44 @@ topStroke.Color = Color3.fromRGB(70, 62, 108)
 topStroke.Thickness = 1
 topStroke.Parent = topBar
 
--- شريط تبويب حديث أسفل العنوان
-local tabBar = Instance.new("Frame")
-tabBar.Size = UDim2.new(1, -24, 0, 36)
-tabBar.Position = UDim2.new(0, 12, 0, 62)
-tabBar.BackgroundColor3 = Color3.fromRGB(18, 20, 32)
-tabBar.BorderSizePixel = 0
-tabBar.ZIndex = 6
-tabBar.Parent = mainFrame
-Instance.new("UICorner", tabBar).CornerRadius = UDim.new(0, 10)
+-- قائمة أقصى اليسار (Sidebar) لجميع الأقسام والأزرار
+local leftSidebar = Instance.new("ScrollingFrame")
+leftSidebar.Name = "FarLeftSidebar"
+leftSidebar.Size = UDim2.new(0, 198, 1, -66)
+leftSidebar.Position = UDim2.new(0, 10, 0, 60)
+leftSidebar.BackgroundColor3 = Color3.fromRGB(16, 18, 30)
+leftSidebar.BorderSizePixel = 0
+leftSidebar.ScrollBarThickness = 4
+leftSidebar.ScrollBarImageColor3 = Color3.fromRGB(255, 45, 155)
+leftSidebar.CanvasSize = UDim2.new(0, 0, 0, 460)
+leftSidebar.ZIndex = 6
+leftSidebar.Parent = mainFrame
+Instance.new("UICorner", leftSidebar).CornerRadius = UDim.new(0, 14)
+local sideStroke = Instance.new("UIStroke")
+sideStroke.Color = Color3.fromRGB(55, 48, 86)
+sideStroke.Thickness = 1
+sideStroke.Parent = leftSidebar
 
-local tab1Btn = Instance.new("TextButton")
-tab1Btn.Size = UDim2.new(0.5, -6, 1, -6)
-tab1Btn.Position = UDim2.new(0.5, 3, 0, 3)
-tab1Btn.BackgroundColor3 = Color3.fromRGB(145, 38, 195)
-tab1Btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-tab1Btn.Font = Enum.Font.GothamBold
-tab1Btn.TextSize = 12
-tab1Btn.BorderSizePixel = 0
-tab1Btn.ZIndex = 7
-tab1Btn.Parent = tabBar
-Instance.new("UICorner", tab1Btn).CornerRadius = UDim.new(0, 8)
-
-local tab2Btn = Instance.new("TextButton")
-tab2Btn.Size = UDim2.new(0.5, -6, 1, -6)
-tab2Btn.Position = UDim2.new(0, 3, 0, 3)
-tab2Btn.BackgroundColor3 = Color3.fromRGB(30, 33, 48)
-tab2Btn.TextColor3 = Color3.fromRGB(205, 210, 230)
-tab2Btn.Font = Enum.Font.GothamBold
-tab2Btn.TextSize = 12
-tab2Btn.BorderSizePixel = 0
-tab2Btn.ZIndex = 7
-tab2Btn.Parent = tabBar
-Instance.new("UICorner", tab2Btn).CornerRadius = UDim.new(0, 8)
+-- منطقة المحتوى اليمنى
+local contentArea = Instance.new("Frame")
+contentArea.Name = "MainContentArea"
+contentArea.Size = UDim2.new(1, -224, 1, -66)
+contentArea.Position = UDim2.new(0, 214, 0, 60)
+contentArea.BackgroundColor3 = Color3.fromRGB(17, 19, 31)
+contentArea.BorderSizePixel = 0
+contentArea.ZIndex = 6
+contentArea.Parent = mainFrame
+Instance.new("UICorner", contentArea).CornerRadius = UDim.new(0, 14)
+local contentStroke = Instance.new("UIStroke")
+contentStroke.Color = Color3.fromRGB(48, 44, 76)
+contentStroke.Thickness = 1
+contentStroke.Parent = contentArea
 
 local guiAnimTween: Tween? = nil
 local guiToken = 0
 
 local function setGuiVisible(state: boolean)
+	if isCleanedUp then return end
 	guiToken += 1
 	local currentToken = guiToken
 	if guiAnimTween then
@@ -485,20 +521,7 @@ _G[GLOBAL_KEY] = {
 	Version = SCRIPT_VERSION,
 	Name = SCRIPT_TITLE,
 	ToggleGui = setGuiVisible,
-	Cleanup = function()
-		ContextActionService:UnbindAction(ACTION_LIFT_UP)
-		ContextActionService:UnbindAction(ACTION_LIFT_DOWN)
-		for _, c in ipairs(connections) do
-			c:Disconnect()
-		end
-		table.clear(connections)
-		if activeBlock and activeBlock.Parent then
-			activeBlock:Destroy()
-		end
-		if screenGui and screenGui.Parent then
-			screenGui:Destroy()
-		end
-	end
+	Cleanup = cleanupEverything
 }
 
 -- سحب اللوجو
@@ -795,7 +818,7 @@ trackConn(workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
 	end
 end))
 
--- عناصر الشريط العلوي: أزرار الويندوز (— ، □ ، ✕) + زر اللغة AR/EN + شارة الكيبورد + العنوان
+-- شريط علوي: أزرار ويندوز (— ، □ ، ✕) + زر اللغة AR/EN + شارة الكيبورد + العنوان
 local titleLabel = Instance.new("TextLabel")
 titleLabel.Size = UDim2.new(1, -252, 1, 0)
 titleLabel.Position = UDim2.new(0, 12, 0, 0)
@@ -886,44 +909,244 @@ trackConn(closeGuiBtn.MouseButton1Click:Connect(function()
 	setGuiVisible(false)
 end))
 
--- لوحتا التبويب (يمكن عرضهما عبر التبويبات العلوية لتصميم أنظف وأكثر مرونة)
-local controlsPage = Instance.new("ScrollingFrame")
-controlsPage.Size = UDim2.new(1, -24, 1, -110)
-controlsPage.Position = UDim2.new(0, 12, 0, 104)
-controlsPage.BackgroundColor3 = Color3.fromRGB(18, 20, 32)
-controlsPage.BorderSizePixel = 0
-controlsPage.ScrollBarThickness = 5
-controlsPage.ScrollBarImageColor3 = Color3.fromRGB(255, 45, 155)
-controlsPage.CanvasSize = UDim2.new(0, 0, 0, 565)
-controlsPage.Visible = true
-controlsPage.ZIndex = 6
-controlsPage.Parent = mainFrame
-Instance.new("UICorner", controlsPage).CornerRadius = UDim.new(0, 14)
+-- الصفحات في منطقة المحتوى
+local homePage = Instance.new("Frame")
+homePage.Size = UDim2.new(1, -16, 1, -16)
+homePage.Position = UDim2.new(0, 8, 0, 8)
+homePage.BackgroundTransparency = 1
+homePage.Visible = true
+homePage.ZIndex = 7
+homePage.Parent = contentArea
+
+local dimensionsPage = Instance.new("ScrollingFrame")
+dimensionsPage.Size = UDim2.new(1, -16, 1, -16)
+dimensionsPage.Position = UDim2.new(0, 8, 0, 8)
+dimensionsPage.BackgroundTransparency = 1
+dimensionsPage.BorderSizePixel = 0
+dimensionsPage.ScrollBarThickness = 5
+dimensionsPage.ScrollBarImageColor3 = Color3.fromRGB(255, 45, 155)
+dimensionsPage.CanvasSize = UDim2.new(0, 0, 0, 325)
+dimensionsPage.Visible = false
+dimensionsPage.ZIndex = 7
+dimensionsPage.Parent = contentArea
+
+local colorsPage = Instance.new("Frame")
+colorsPage.Size = UDim2.new(1, -16, 1, -16)
+colorsPage.Position = UDim2.new(0, 8, 0, 8)
+colorsPage.BackgroundTransparency = 1
+colorsPage.Visible = false
+colorsPage.ZIndex = 7
+colorsPage.Parent = contentArea
 
 local featuresPage = Instance.new("ScrollingFrame")
-featuresPage.Size = UDim2.new(1, -24, 1, -110)
-featuresPage.Position = UDim2.new(0, 12, 0, 104)
-featuresPage.BackgroundColor3 = Color3.fromRGB(18, 20, 32)
+featuresPage.Size = UDim2.new(1, -16, 1, -16)
+featuresPage.Position = UDim2.new(0, 8, 0, 8)
+featuresPage.BackgroundTransparency = 1
 featuresPage.BorderSizePixel = 0
 featuresPage.ScrollBarThickness = 5
 featuresPage.ScrollBarImageColor3 = Color3.fromRGB(165, 45, 255)
-featuresPage.CanvasSize = UDim2.new(0, 0, 0, 980)
+featuresPage.CanvasSize = UDim2.new(0, 0, 0, 990)
 featuresPage.Visible = false
-featuresPage.ZIndex = 6
-featuresPage.Parent = mainFrame
-Instance.new("UICorner", featuresPage).CornerRadius = UDim.new(0, 14)
+featuresPage.ZIndex = 7
+featuresPage.Parent = contentArea
 
-local function switchTab(showControls: boolean)
-	controlsPage.Visible = showControls
-	featuresPage.Visible = not showControls
-	tab1Btn.BackgroundColor3 = showControls and Color3.fromRGB(145, 38, 195) or Color3.fromRGB(30, 33, 48)
-	tab1Btn.TextColor3 = showControls and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(205, 210, 230)
-	tab2Btn.BackgroundColor3 = (not showControls) and Color3.fromRGB(145, 38, 195) or Color3.fromRGB(30, 33, 48)
-	tab2Btn.TextColor3 = (not showControls) and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(205, 210, 230)
+-- محتوى صفحة القائمة الرئيسية
+local homeBanner = Instance.new("Frame")
+homeBanner.Size = UDim2.new(1, -8, 1, -8)
+homeBanner.Position = UDim2.new(0, 4, 0, 4)
+homeBanner.BackgroundColor3 = Color3.fromRGB(24, 27, 44)
+homeBanner.BorderSizePixel = 0
+homeBanner.ZIndex = 7
+homeBanner.Parent = homePage
+Instance.new("UICorner", homeBanner).CornerRadius = UDim.new(0, 14)
+
+local homeTitle = Instance.new("TextLabel")
+homeTitle.Size = UDim2.new(1, -32, 0, 36)
+homeTitle.Position = UDim2.new(0, 16, 0.28, 0)
+homeTitle.BackgroundTransparency = 1
+homeTitle.Text = tr("HomeWelcome")
+homeTitle.TextColor3 = Color3.fromRGB(255, 110, 195)
+homeTitle.Font = Enum.Font.GothamBold
+homeTitle.TextSize = 18
+homeTitle.ZIndex = 8
+homeTitle.Parent = homeBanner
+
+local homeDesc = Instance.new("TextLabel")
+homeDesc.Size = UDim2.new(1, -48, 0, 64)
+homeDesc.Position = UDim2.new(0, 24, 0.44, 0)
+homeDesc.BackgroundTransparency = 1
+homeDesc.Text = tr("HomeDesc")
+homeDesc.TextColor3 = Color3.fromRGB(220, 224, 242)
+homeDesc.Font = Enum.Font.GothamMedium
+homeDesc.TextSize = 13
+homeDesc.TextWrapped = true
+homeDesc.ZIndex = 8
+homeDesc.Parent = homeBanner
+
+-- دوال رسم الأشكال الهندسية للأيقونات (بيت / فرشاة ألوان / مربع)
+local function buildHouseIcon(parent: Instance)
+	local iconHolder = Instance.new("Frame")
+	iconHolder.Size = UDim2.new(0, 22, 0, 22)
+	iconHolder.Position = UDim2.new(1, -28, 0.5, -11)
+	iconHolder.BackgroundTransparency = 1
+	iconHolder.ZIndex = 8
+	iconHolder.Parent = parent
+
+	-- سقف البيت (شكل هندسي مائل)
+	local roofL = Instance.new("Frame")
+	roofL.Size = UDim2.new(0, 12, 0, 3)
+	roofL.Position = UDim2.new(0.05, 0, 0.34, 0)
+	roofL.Rotation = -38
+	roofL.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	roofL.BorderSizePixel = 0
+	roofL.ZIndex = 9
+	roofL.Parent = iconHolder
+
+	local roofR = Instance.new("Frame")
+	roofR.Size = UDim2.new(0, 12, 0, 3)
+	roofR.Position = UDim2.new(0.45, 0, 0.34, 0)
+	roofR.Rotation = 38
+	roofR.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	roofR.BorderSizePixel = 0
+	roofR.ZIndex = 9
+	roofR.Parent = iconHolder
+
+	-- جسم البيت
+	local body = Instance.new("Frame")
+	body.Size = UDim2.new(0, 14, 0, 10)
+	body.Position = UDim2.new(0.5, -7, 0.48, 0)
+	body.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	body.BorderSizePixel = 0
+	body.ZIndex = 8
+	body.Parent = iconHolder
+	Instance.new("UICorner", body).CornerRadius = UDim.new(0, 2)
+
+	-- باب البيت
+	local door = Instance.new("Frame")
+	door.Size = UDim2.new(0, 4, 0, 6)
+	door.Position = UDim2.new(0.5, -2, 1, -6)
+	door.BackgroundColor3 = Color3.fromRGB(25, 20, 45)
+	door.BorderSizePixel = 0
+	door.ZIndex = 9
+	door.Parent = body
 end
 
-trackConn(tab1Btn.MouseButton1Click:Connect(function() switchTab(true) end))
-trackConn(tab2Btn.MouseButton1Click:Connect(function() switchTab(false) end))
+local function buildBrushIcon(parent: Instance)
+	local iconHolder = Instance.new("Frame")
+	iconHolder.Size = UDim2.new(0, 22, 0, 22)
+	iconHolder.Position = UDim2.new(1, -28, 0.5, -11)
+	iconHolder.BackgroundTransparency = 1
+	iconHolder.ZIndex = 8
+	iconHolder.Parent = parent
+
+	-- مقبض الفرشاة
+	local handle = Instance.new("Frame")
+	handle.Size = UDim2.new(0, 11, 0, 4)
+	handle.Position = UDim2.new(0.08, 0, 0.62, 0)
+	handle.Rotation = -35
+	handle.BackgroundColor3 = Color3.fromRGB(255, 190, 95)
+	handle.BorderSizePixel = 0
+	handle.ZIndex = 8
+	handle.Parent = iconHolder
+	Instance.new("UICorner", handle).CornerRadius = UDim.new(1, 0)
+
+	-- رأس الفرشاة (شعيرات الألوان)
+	local tip = Instance.new("Frame")
+	tip.Size = UDim2.new(0, 9, 0, 9)
+	tip.Position = UDim2.new(0.52, 0, 0.14, 0)
+	tip.Rotation = 15
+	tip.BackgroundColor3 = Color3.fromRGB(255, 55, 165)
+	tip.BorderSizePixel = 0
+	tip.ZIndex = 9
+	tip.Parent = iconHolder
+	Instance.new("UICorner", tip).CornerRadius = UDim.new(0, 4)
+end
+
+local function buildSquareIcon(parent: Instance)
+	local sq = Instance.new("Frame")
+	sq.Size = UDim2.new(0, 14, 0, 14)
+	sq.Position = UDim2.new(1, -24, 0.5, -7)
+	sq.BackgroundTransparency = 1
+	sq.BorderSizePixel = 0
+	sq.ZIndex = 8
+	sq.Parent = parent
+	Instance.new("UICorner", sq).CornerRadius = UDim.new(0, 2)
+	local sqStroke = Instance.new("UIStroke")
+	sqStroke.Color = Color3.fromRGB(255, 255, 255)
+	sqStroke.Thickness = 2.2
+	sqStroke.Parent = sq
+end
+
+-- بناء أزرار القائمة في أقصى اليسار
+local navButtons: { [string]: TextButton } = {}
+local navY = 10
+
+local function addSidebarNavButton(id: string, labelKey: string, iconBuilder: ((Frame) -> ())?, bgColor: Color3?, onClick: () -> ())
+	local btn = Instance.new("TextButton")
+	btn.Name = "Nav_" .. id
+	btn.Size = UDim2.new(1, -16, 0, 38)
+	btn.Position = UDim2.new(0, 8, 0, navY)
+	btn.BackgroundColor3 = bgColor or Color3.fromRGB(30, 34, 52)
+	btn.BorderSizePixel = 0
+	btn.Text = tr(labelKey)
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 11
+	btn.TextXAlignment = Enum.TextXAlignment.Left
+	btn.ZIndex = 7
+	btn.Parent = leftSidebar
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 10)
+
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 10)
+	pad.PaddingRight = UDim.new(0, 8)
+	pad.Parent = btn
+
+	if iconBuilder then
+		iconBuilder(btn)
+	end
+
+	navButtons[id] = btn
+	navY += 44
+
+	trackConn(btn.MouseButton1Click:Connect(onClick))
+	return btn
+end
+
+local function selectPage(pageName: string)
+	homePage.Visible = (pageName == "Home")
+	dimensionsPage.Visible = (pageName == "Dimensions")
+	colorsPage.Visible = (pageName == "Colors")
+	featuresPage.Visible = (pageName == "Features")
+
+	for id, btn in pairs(navButtons) do
+		if id ~= "Exit" then
+			local active = (id == pageName)
+			btn.BackgroundColor3 = active and Color3.fromRGB(145, 38, 195) or Color3.fromRGB(30, 34, 52)
+		end
+	end
+end
+
+addSidebarNavButton("Home", "NavHome", buildHouseIcon, Color3.fromRGB(145, 38, 195), function()
+	selectPage("Home")
+end)
+
+addSidebarNavButton("Colors", "NavColors", buildBrushIcon, nil, function()
+	selectPage("Colors")
+end)
+
+addSidebarNavButton("Dimensions", "NavDimensions", buildSquareIcon, nil, function()
+	selectPage("Dimensions")
+end)
+
+addSidebarNavButton("Features", "NavFeatures", nil, nil, function()
+	selectPage("Features")
+end)
+
+-- زر الخروج باللون الأحمر في آخر القائمة لحذف كل شيء
+addSidebarNavButton("Exit", "NavExit", nil, Color3.fromRGB(185, 32, 55), function()
+	cleanupEverything()
+end)
 
 local refreshAllLabels: (() -> ())? = nil
 
@@ -931,21 +1154,26 @@ trackConn(langBtn.MouseButton1Click:Connect(function()
 	config.Language = (config.Language == "AR") and "EN" or "AR"
 	langBtn.Text = (config.Language == "AR") and "EN" or "AR"
 	titleLabel.Text = tr("Title")
-	tab1Btn.Text = tr("TabControls")
-	tab2Btn.Text = tr("TabFeatures")
+	homeTitle.Text = tr("HomeWelcome")
+	homeDesc.Text = tr("HomeDesc")
+	for id, btn in pairs(navButtons) do
+		if id == "Home" then btn.Text = tr("NavHome")
+		elseif id == "Colors" then btn.Text = tr("NavColors")
+		elseif id == "Dimensions" then btn.Text = tr("NavDimensions")
+		elseif id == "Features" then btn.Text = tr("NavFeatures")
+		elseif id == "Exit" then btn.Text = tr("NavExit")
+		end
+	end
 	if refreshAllLabels then
 		refreshAllLabels()
 	end
 end))
 
-tab1Btn.Text = tr("TabControls")
-tab2Btn.Text = tr("TabFeatures")
-
--- شريط تمرير حديث مع دائرة تحكم واضحة (Thumb Circle)
+-- شريط تمرير حديث مع دائرة تحكم واضحة (Thumb Circle) داخل صفحة الأبعاد
 local function createSlider(parent: Instance, yPos: number, labelKey: string, minVal: number, maxVal: number, defaultVal: number, onChanged: (number) -> ())
 	local card = Instance.new("Frame")
-	card.Size = UDim2.new(1, -20, 0, 54)
-	card.Position = UDim2.new(0, 10, 0, yPos)
+	card.Size = UDim2.new(1, -12, 0, 54)
+	card.Position = UDim2.new(0, 6, 0, yPos)
 	card.BackgroundColor3 = Color3.fromRGB(25, 28, 44)
 	card.BorderSizePixel = 0
 	card.ZIndex = 7
@@ -996,7 +1224,6 @@ local function createSlider(parent: Instance, yPos: number, labelKey: string, mi
 	fill.Parent = barBg
 	Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
 
-	-- دائرة المؤشر الجانبية (Thumb Knob)
 	local knob = Instance.new("Frame")
 	knob.Size = UDim2.new(0, 20, 0, 20)
 	knob.Position = UDim2.new(ratio, -10, 0.5, -10)
@@ -1050,43 +1277,43 @@ end
 
 local sliderRefreshers: {() -> ()} = {}
 
-table.insert(sliderRefreshers, createSlider(controlsPage, 10, "Length", 2, 80, config.Length, function(v)
+table.insert(sliderRefreshers, createSlider(dimensionsPage, 8, "Length", 2, 80, config.Length, function(v)
 	config.Length = v
 	if activeBlock then applyBlockProperties(activeBlock) end
 end))
 
-table.insert(sliderRefreshers, createSlider(controlsPage, 70, "Width", 2, 80, config.Width, function(v)
+table.insert(sliderRefreshers, createSlider(dimensionsPage, 68, "Width", 2, 80, config.Width, function(v)
 	config.Width = v
 	if activeBlock then applyBlockProperties(activeBlock) end
 end))
 
-table.insert(sliderRefreshers, createSlider(controlsPage, 130, "Thickness", 0.2, 20, config.Thickness, function(v)
+table.insert(sliderRefreshers, createSlider(dimensionsPage, 128, "Thickness", 0.2, 20, config.Thickness, function(v)
 	config.Thickness = v
 	if activeBlock then applyBlockProperties(activeBlock) end
 end))
 
-table.insert(sliderRefreshers, createSlider(controlsPage, 190, "Neon", 0, 0.9, config.NeonStrength, function(v)
+table.insert(sliderRefreshers, createSlider(dimensionsPage, 188, "Neon", 0, 0.9, config.NeonStrength, function(v)
 	config.NeonStrength = v
 	if activeBlock then applyBlockProperties(activeBlock) end
 end))
 
-table.insert(sliderRefreshers, createSlider(controlsPage, 250, "LiftSpeed", 2, 80, config.LiftSpeed, function(v)
+table.insert(sliderRefreshers, createSlider(dimensionsPage, 248, "LiftSpeed", 2, 80, config.LiftSpeed, function(v)
 	config.LiftSpeed = v
 end))
 
 -- بطاقة لوحة الألوان مع دوائر مؤشر على الطيف والمربع
 local colorCard = Instance.new("Frame")
-colorCard.Size = UDim2.new(1, -20, 0, 235)
-colorCard.Position = UDim2.new(0, 10, 0, 312)
+colorCard.Size = UDim2.new(1, -12, 1, -12)
+colorCard.Position = UDim2.new(0, 6, 0, 6)
 colorCard.BackgroundColor3 = Color3.fromRGB(25, 28, 44)
 colorCard.BorderSizePixel = 0
 colorCard.ZIndex = 7
-colorCard.Parent = controlsPage
+colorCard.Parent = colorsPage
 Instance.new("UICorner", colorCard).CornerRadius = UDim.new(0, 12)
 
 local colorHeader = Instance.new("TextLabel")
 colorHeader.Size = UDim2.new(1, -66, 0, 26)
-colorHeader.Position = UDim2.new(0, 54, 0, 8)
+colorHeader.Position = UDim2.new(0, 54, 0, 10)
 colorHeader.BackgroundTransparency = 1
 colorHeader.Text = tr("ColorPicker")
 colorHeader.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -1097,8 +1324,8 @@ colorHeader.ZIndex = 8
 colorHeader.Parent = colorCard
 
 local colorPreview = Instance.new("Frame")
-colorPreview.Size = UDim2.new(0, 38, 0, 24)
-colorPreview.Position = UDim2.new(0, 12, 0, 9)
+colorPreview.Size = UDim2.new(0, 42, 0, 24)
+colorPreview.Position = UDim2.new(0, 12, 0, 11)
 colorPreview.BackgroundColor3 = config.Color
 colorPreview.BorderSizePixel = 0
 colorPreview.ZIndex = 8
@@ -1106,8 +1333,8 @@ colorPreview.Parent = colorCard
 Instance.new("UICorner", colorPreview).CornerRadius = UDim.new(0, 7)
 
 local svBox = Instance.new("ImageLabel")
-svBox.Size = UDim2.new(1, -24, 0, 148)
-svBox.Position = UDim2.new(0, 12, 0, 42)
+svBox.Size = UDim2.new(1, -24, 1, -96)
+svBox.Position = UDim2.new(0, 12, 0, 44)
 svBox.BackgroundColor3 = Color3.fromHSV(hue, 1, 1)
 svBox.BorderSizePixel = 0
 svBox.Image = "rbxassetid://4155801252"
@@ -1115,7 +1342,6 @@ svBox.ZIndex = 8
 svBox.Parent = colorCard
 Instance.new("UICorner", svBox).CornerRadius = UDim.new(0, 10)
 
--- دائرة مؤشر داخل مربع SV
 local svKnob = Instance.new("Frame")
 svKnob.Size = UDim2.new(0, 16, 0, 16)
 svKnob.Position = UDim2.new(sat, -8, 1 - val, -8)
@@ -1131,7 +1357,7 @@ svKnobStroke.Parent = svKnob
 
 local hueBar = Instance.new("Frame")
 hueBar.Size = UDim2.new(1, -24, 0, 16)
-hueBar.Position = UDim2.new(0, 12, 0, 202)
+hueBar.Position = UDim2.new(0, 12, 1, -34)
 hueBar.BorderSizePixel = 0
 hueBar.ZIndex = 8
 hueBar.Parent = colorCard
@@ -1150,7 +1376,6 @@ hueGradient.Color = ColorSequence.new({
 })
 hueGradient.Parent = hueBar
 
--- دائرة مؤشر على شريط الألوان Hue
 local hueKnob = Instance.new("Frame")
 hueKnob.Size = UDim2.new(0, 20, 0, 20)
 hueKnob.Position = UDim2.new(hue, -10, 0.5, -10)
@@ -1230,8 +1455,8 @@ end))
 
 -- صفحة الميزات والإجراءات
 local extrasTitle = Instance.new("TextLabel")
-extrasTitle.Size = UDim2.new(1, -24, 0, 28)
-extrasTitle.Position = UDim2.new(0, 12, 0, 10)
+extrasTitle.Size = UDim2.new(1, -16, 0, 28)
+extrasTitle.Position = UDim2.new(0, 8, 0, 6)
 extrasTitle.BackgroundTransparency = 1
 extrasTitle.Text = tr("Extras")
 extrasTitle.TextColor3 = Color3.fromRGB(255, 85, 190)
@@ -1241,14 +1466,14 @@ extrasTitle.TextXAlignment = Enum.TextXAlignment.Right
 extrasTitle.ZIndex = 7
 extrasTitle.Parent = featuresPage
 
-local nextY = 44
+local nextY = 40
 local labelRefreshers: {() -> ()} = {}
 local mobileTimerBtn: TextButton? = nil
 
 local function addToggleFeature(labelKey: string, initial: boolean, callback: (boolean) -> ()): (TextButton, (boolean) -> ())
 	local btn = Instance.new("TextButton")
-	btn.Size = UDim2.new(1, -24, 0, 34)
-	btn.Position = UDim2.new(0, 12, 0, nextY)
+	btn.Size = UDim2.new(1, -16, 0, 34)
+	btn.Position = UDim2.new(0, 8, 0, nextY)
 	btn.BorderSizePixel = 0
 	btn.Font = Enum.Font.GothamMedium
 	btn.TextSize = 12
@@ -1291,8 +1516,8 @@ end
 
 local function addActionButton(labelKey: string, color: Color3, callback: () -> ())
 	local btn = Instance.new("TextButton")
-	btn.Size = UDim2.new(1, -24, 0, 34)
-	btn.Position = UDim2.new(0, 12, 0, nextY)
+	btn.Size = UDim2.new(1, -16, 0, 34)
+	btn.Position = UDim2.new(0, 8, 0, nextY)
 	btn.BackgroundColor3 = color
 	btn.BorderSizePixel = 0
 	btn.Font = Enum.Font.GothamBold
@@ -1442,6 +1667,8 @@ trackConn(UserInputService.InputBegan:Connect(function(input, gameProcessed)
 end))
 
 trackConn(RunService.RenderStepped:Connect(function(dt)
+	if isCleanedUp then return end
+
 	if config.EditMobileButtons then
 		local rem = mobileEditDeadline - os.clock()
 		if rem <= 0 then
